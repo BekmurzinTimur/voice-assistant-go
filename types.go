@@ -23,3 +23,7 @@ type LineResponse struct {
 	Done      bool      `json:"done"`
 	Model     string    `json:"model"`
 }
+
+type TTSRequestBody struct {
+	Text string `json:"text"`
+}

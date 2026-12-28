@@ -59,8 +59,8 @@ The agent is a receptionist for a small dental clinic. Callers can ask questions
 **Goal:** The agent speaks its replies out loud.
 
 **Done when:**
-- [ ] Every reply is spoken through your speakers.
-- [ ] The text still appears in the terminal.
+- [x] Every reply is spoken through your speakers.
+- [x] The text still appears in the terminal.
 - [ ] A failed text-to-speech call gives an error, and the conversation goes on.
 
 **Explain:** How long is the silence between you pressing Enter and hearing the first word? Where does that time go?

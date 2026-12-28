@@ -15,14 +15,15 @@ var systemPrompt = Message{
 	Content: "You are a helpful dental assistant at Super Dental Clinic. We are based in NYC, Manhattan. We are open from 8:00 to 16:00. Current schedule is free. Our prices are 100$ for a new mouth, and 10k for a cranyoplastic surgery, 100$ for cleaning your existing mouth. Reply in one or two short sentences. Do not invent facts or hallucinate.",
 	Role:    "system",
 }
-var scanner *bufio.Scanner
 
 func main() {
+	var scanner *bufio.Scanner
+	scanner = bufio.NewScanner(os.Stdin)
 	var history []Message = make([]Message, 0)
 	history = append(history, systemPrompt)
 	var err error = nil
 	for {
-		history, err = turn(history)
+		history, err = turn(history, scanner)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -31,8 +32,7 @@ func main() {
 
 }
 
-func turn(history []Message) ([]Message, error) {
-	scanner = bufio.NewScanner(os.Stdin)
+func turn(history []Message, scanner *bufio.Scanner) ([]Message, error) {
 	if scanner.Scan() {
 		text := scanner.Text()
 
@@ -56,6 +56,10 @@ func turn(history []Message) ([]Message, error) {
 		reader := bufio.NewReader(resp.Body)
 		response, err := parse(reader)
 		history = append(history, response)
+		if err != nil {
+			return history, err
+		}
+		err = speak(response.Content)
 		if err != nil {
 			return history, err
 		}
