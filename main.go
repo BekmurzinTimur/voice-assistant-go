@@ -9,12 +9,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"time"
 )
-
-var systemPrompt = Message{
-	Content: "You are a helpful dental assistant at Super Dental Clinic. We are based in NYC, Manhattan. We are open from 8:00 to 16:00. Current schedule is free. Our prices are 100$ for a new mouth, and 10k for a cranyoplastic surgery, 100$ for cleaning your existing mouth. Reply in one or two short sentences. Do not invent facts or hallucinate.",
-	Role:    "system",
-}
 
 func main() {
 	var scanner *bufio.Scanner
@@ -34,6 +30,8 @@ func main() {
 
 func turn(history []Message, scanner *bufio.Scanner) ([]Message, error) {
 	if scanner.Scan() {
+		startTime := time.Now()
+		fmt.Println("StartTime:", startTime)
 		text := scanner.Text()
 
 		var message = Message{
@@ -53,16 +51,22 @@ func turn(history []Message, scanner *bufio.Scanner) ([]Message, error) {
 				return []Message{}, err
 			}
 		}
+		firstResponse := time.Since(startTime)
+		fmt.Println("firstResponse:", firstResponse)
 		reader := bufio.NewReader(resp.Body)
 		response, err := parse(reader)
 		history = append(history, response)
 		if err != nil {
 			return history, err
 		}
+		fullResponse := time.Since(startTime)
+		fmt.Println("fullResponse:", fullResponse)
 		err = speak(response.Content)
 		if err != nil {
 			return history, err
 		}
+		speechStart := time.Since(startTime)
+		fmt.Println("speechStart:", speechStart)
 		return history, nil
 	} else {
 		return []Message{}, errors.New("Coudn't read user prompt")
