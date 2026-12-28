@@ -3,13 +3,13 @@ package main
 import "time"
 
 type Message struct {
-	Role string `json:"role"`
+	Role    string `json:"role"`
 	Content string `json:"content"`
 }
 
 type RequestBody struct {
-	Model string `json:"model"`
-	Think bool `json:"think"`
+	Model    string    `json:"model"`
+	Think    bool      `json:"think"`
 	Messages []Message `json:"messages"`
 }
 

@@ -2,38 +2,66 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"strings"
 )
 
-func main() {
-	requestBody := `{"model":"qwen3.5:9b","think":false,"messages":[{"role":"user","content":"Hello!"}]}`
-	
-	requestUrl := "http://localhost:11434/api/chat"
-	resp, err := http.Post(requestUrl, "application/json", strings.NewReader(requestBody))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+var systemPrompt = Message{
+	Content: "You are a helpful dental assistant at Super Dental Clinic. We are based in NYC, Manhattan. We are open from 8:00 to 16:00. Current schedule is free. Our prices are 100$ for a new mouth, and 10k for a cranyoplastic surgery, 100$ for cleaning your existing mouth. Reply in one or two short sentences. Do not invent facts or hallucinate.",
+	Role:    "system",
+}
+var scanner *bufio.Scanner
 
-	if resp.StatusCode != 200 {
-		err := handleStatuses(resp)
+func main() {
+	var history []Message = make([]Message, 0)
+	history = append(history, systemPrompt)
+	var err error = nil
+	for {
+		history, err = turn(history)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
 		}
-		os.Exit(1)
 	}
-	defer resp.Body.Close()
-	reader := bufio.NewReader(resp.Body)
-	err = parse(reader)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+
+}
+
+func turn(history []Message) ([]Message, error) {
+	scanner = bufio.NewScanner(os.Stdin)
+	if scanner.Scan() {
+		text := scanner.Text()
+
+		var message = Message{
+			Role:    "user",
+			Content: text,
+		}
+		history = append(history, message)
+		resp, err := send(history)
+		if err != nil {
+			return []Message{}, err
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != 200 {
+			err := handleStatuses(resp)
+			if err != nil {
+				return []Message{}, err
+			}
+		}
+		reader := bufio.NewReader(resp.Body)
+		response, err := parse(reader)
+		history = append(history, response)
+		if err != nil {
+			return history, err
+		}
+		return history, nil
+	} else {
+		return []Message{}, errors.New("Coudn't read user prompt")
 	}
 }
 
@@ -51,23 +79,48 @@ func handleStatuses(resp *http.Response) error {
 	return errors.New(out.Error)
 }
 
-
-func parse(reader *bufio.Reader) error {
+func parse(reader *bufio.Reader) (Message, error) {
+	var out LineResponse
+	var fullText string = ""
 	for {
 		line, err := reader.ReadBytes('\n')
 		if errors.Is(err, io.EOF) {
-			return nil
+			return Message{}, err
 		} else if err != nil {
-			return err
+			return Message{}, err
 		}
-		var out LineResponse
 		err = json.Unmarshal(line, &out)
 		if err != nil {
-			return err
+			return Message{}, err
 		}
+		fullText += out.Message.Content
+		fmt.Print(out.Message.Content)
 		if out.Done {
 			fmt.Print("\n")
+			var message Message = Message{
+				Role:    out.Message.Role,
+				Content: fullText,
+			}
+			return message, nil
+
 		}
-		fmt.Print(out.Message.Content)
 	}
+
+}
+
+func send(messages []Message) (*http.Response, error) {
+	requestBody := RequestBody{
+		Model:    "qwen3.5:9b",
+		Think:    false,
+		Messages: messages,
+	}
+	out, err := json.Marshal(requestBody)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	requestUrl := "http://localhost:11434/api/chat"
+	return http.Post(requestUrl, "application/json", bytes.NewReader(out))
+
 }

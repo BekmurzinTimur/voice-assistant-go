@@ -46,8 +46,8 @@ The agent is a receptionist for a small dental clinic. Callers can ask questions
 
 **Done when:**
 - [x] The reply appears word by word, not all at once at the end.
-- [ ] The agent remembers earlier messages in the same conversation.
-- [ ] A system prompt makes it behave as the clinic's receptionist.
+- [x] The agent remembers earlier messages in the same conversation.
+- [x] A system prompt makes it behave as the clinic's receptionist.
 - [x] If the LLM server is not running, you get a clear error, not a crash.
 
 **Explain:**
