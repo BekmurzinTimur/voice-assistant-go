@@ -8,14 +8,15 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"time"
 )
 
-func speak(text string) error {
+func speak(text string, startTime time.Time) error {
 	audio, err := synthesize(text)
 	if err != nil {
 		return err
 	}
-	return play(audio)
+	return play(audio, startTime)
 }
 
 func synthesize(text string) ([]byte, error) {
@@ -36,10 +37,13 @@ func synthesize(text string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-func play(audio []byte) error {
+func play(audio []byte, startTime time.Time) error {
 	path := "speech.wav"
 	if err := os.WriteFile(path, audio, 0o644); err != nil {
 		return err
 	}
+
+	speechStart := time.Since(startTime)
+	fmt.Println("speechStart:", speechStart)
 	return exec.Command("afplay", path).Run()
 }

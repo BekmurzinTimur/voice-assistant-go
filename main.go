@@ -61,9 +61,9 @@ func turn(history []Message, scanner *bufio.Scanner) ([]Message, error) {
 		}
 		fullResponse := time.Since(startTime)
 		fmt.Println("fullResponse:", fullResponse)
-		err = speak(response.Content)
+		err = speak(response.Content, startTime)
 		if err != nil {
-			return history, err
+			fmt.Println("Err:", err)
 		}
 		speechStart := time.Since(startTime)
 		fmt.Println("speechStart:", speechStart)
