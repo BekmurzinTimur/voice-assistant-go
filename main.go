@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -61,12 +62,12 @@ func turn(history []Message, scanner *bufio.Scanner) ([]Message, error) {
 		}
 		fullResponse := time.Since(startTime)
 		fmt.Println("fullResponse:", fullResponse)
-		err = speak(response.Content, startTime)
-		if err != nil {
-			fmt.Println("Err:", err)
-		}
-		speechStart := time.Since(startTime)
-		fmt.Println("speechStart:", speechStart)
+		// err = speak(response.Content, startTime)
+		// if err != nil {
+		// 	fmt.Println("Err:", err)
+		// }
+		// speechStart := time.Since(startTime)
+		// fmt.Println("speechStart:", speechStart)
 		return history, nil
 	} else {
 		return []Message{}, errors.New("Coudn't read user prompt")
@@ -90,6 +91,7 @@ func handleStatuses(resp *http.Response) error {
 func parse(reader *bufio.Reader) (Message, error) {
 	var out LineResponse
 	var fullText string = ""
+	var sentenceBuffer string = ""
 	for {
 		line, err := reader.ReadBytes('\n')
 		if errors.Is(err, io.EOF) {
@@ -102,8 +104,16 @@ func parse(reader *bufio.Reader) (Message, error) {
 			return Message{}, err
 		}
 		fullText += out.Message.Content
-		fmt.Print(out.Message.Content)
+		sentenceBuffer += out.Message.Content
+		sentence := ""
+		endSymbolIndex := getEndSymbolPos(sentenceBuffer)
+		if endSymbolIndex > -1 {
+			sentence = sentenceBuffer[:endSymbolIndex]
+			sentenceBuffer = sentenceBuffer[endSymbolIndex:]
+		}
+		fmt.Print(sentence)
 		if out.Done {
+			fmt.Print(sentenceBuffer)
 			fmt.Print("\n")
 			var message Message = Message{
 				Role:    out.Message.Role,
@@ -114,6 +124,35 @@ func parse(reader *bufio.Reader) (Message, error) {
 		}
 	}
 
+}
+
+func getEndSymbolPos(text string) int {
+	index := -1
+
+	for i, char := range text {
+		switch char {
+		case '.':
+			if strings.HasPrefix(text[i:], ". ") {
+				possibleExcludeSymbol := strings.ToLower(text[:i+2])
+				isExclude := strings.HasSuffix(possibleExcludeSymbol, "dr. ") || strings.HasSuffix(possibleExcludeSymbol, "mr. ") || strings.HasSuffix(possibleExcludeSymbol, "mrs. ")
+				if isExclude {
+					continue
+				} else {
+					return i + 2
+				}
+			}
+		case '!':
+			if strings.HasPrefix(text[i:], "! ") {
+				return i + 2
+			}
+
+		case '?':
+			if strings.HasPrefix(text[i:], "? ") {
+				return i + 2
+			}
+		}
+	}
+	return index
 }
 
 func send(messages []Message) (*http.Response, error) {
