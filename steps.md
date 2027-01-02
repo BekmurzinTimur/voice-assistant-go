@@ -10,10 +10,11 @@ The agent is a receptionist for a small dental clinic. Callers can ask questions
 
 ## Notes for the AI tutor
 
-- Do not write solution code or name the exact function or library to use, unless the learner explicitly asks for it.
+- Name the exact API to use (package, function or type, signature) and explain how it works: what it takes and returns, how it is called, and its pitfalls. A one- or two-line generic usage example is fine.
+- Do not write the full solution or show how the pieces fit together in the learner's code, unless the learner explicitly asks for it.
 - Ask one question at a time. Start from what the learner has already tried.
 - When something breaks, ask what they expected, what happened, and how they could find out why.
-- Give the smallest useful hint first. Get more specific only if they are still stuck.
+- For logic and design, give the smallest useful hint first and get more specific only if they are still stuck. This does not apply to APIs: name those right away.
 - Stay on the current step. Do not reveal later steps' problems early.
 - Before moving on, have the learner run the checks and answer the "Explain" questions in their own words.
 - The learner has built a Unix shell in Go (processes, pipes, signals, goroutines). Link new ideas to it where it helps.
@@ -70,9 +71,9 @@ The agent is a receptionist for a small dental clinic. Callers can ask questions
 **Goal:** Start speaking the first sentence while the LLM is still writing the rest.
 
 **Done when:**
-- [ ] Speech starts before the full reply has been generated.
+- [x] Speech starts before the full reply has been generated.
 - [ ] Sentences are spoken in the right order, with no gaps or overlaps you can hear.
-- [ ] The time to the first spoken word is clearly shorter than in Step 2.
+- [x] The time to the first spoken word is clearly shorter than in Step 2.
 
 **Explain:**
 - How do you decide where one chunk ends? What goes wrong with numbers like "3.5" or abbreviations like "Dr."?
@@ -102,7 +103,7 @@ The agent is a receptionist for a small dental clinic. Callers can ask questions
 
 **Explain:** What is your total time from the end of your sentence to the first sound of the reply, and which stage is the biggest part of it?
 
-### Step 6: Barge-in
+### Step 6: Barge-in - skip for now
 
 **Goal:** You can interrupt the agent while it is speaking, and it stops and listens.
 

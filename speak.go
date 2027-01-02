@@ -3,21 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"os/exec"
 	"time"
-)
 
-func speak(text string, startTime time.Time) error {
-	audio, err := synthesize(text)
-	if err != nil {
-		return err
-	}
-	return play(audio, startTime)
-}
+	"github.com/ebitengine/oto/v3"
+)
 
 func synthesize(text string) ([]byte, error) {
 	body, err := json.Marshal(TTSRequestBody{Text: text})
@@ -37,13 +30,19 @@ func synthesize(text string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-func play(audio []byte, startTime time.Time) error {
-	path := "speech.wav"
-	if err := os.WriteFile(path, audio, 0o644); err != nil {
-		return err
-	}
+func play(audio []byte, audioCtx *oto.Context, startTime time.Time) error {
 
 	speechStart := time.Since(startTime)
 	fmt.Println("speechStart:", speechStart)
-	return exec.Command("afplay", path).Run()
+	if len(audio) < 44 {
+		return errors.New("audio file generation error")
+	}
+	audioBody := audio[44:]
+
+	player := audioCtx.NewPlayer(bytes.NewReader(audioBody))
+	player.Play()
+	for player.IsPlaying() {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return player.Err()
 }

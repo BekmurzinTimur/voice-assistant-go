@@ -12,16 +12,31 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ebitengine/oto/v3"
 )
 
 func main() {
+	audioCtx, ready, err := oto.NewContext(&oto.NewContextOptions{
+		SampleRate:   22050,
+		ChannelCount: 1,
+		Format:       oto.FormatSignedInt16LE,
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	<-ready
+	if err := audioCtx.Err(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	var scanner *bufio.Scanner
 	scanner = bufio.NewScanner(os.Stdin)
 	var history []Message = make([]Message, 0)
 	history = append(history, systemPrompt)
-	var err error = nil
 	for {
-		history, err = turn(history, scanner)
+		history, err = turn(history, scanner, audioCtx)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -30,7 +45,7 @@ func main() {
 
 }
 
-func turn(history []Message, scanner *bufio.Scanner) ([]Message, error) {
+func turn(history []Message, scanner *bufio.Scanner, audioCtx *oto.Context) ([]Message, error) {
 	if scanner.Scan() {
 		startTime := time.Now()
 		fmt.Println("StartTime:", startTime)
@@ -74,26 +89,20 @@ func turn(history []Message, scanner *bufio.Scanner) ([]Message, error) {
 		go func() {
 			defer wg.Done()
 			for audio := range chAudio {
-				err := play(audio, startTime)
+				err := play(audio, audioCtx, startTime)
 				if err != nil {
 					fmt.Println(err)
 				}
 			}
 		}()
 		response, err := parse(reader, chText)
+		fullResponse := time.Since(startTime)
 		wg.Wait()
 		history = append(history, response)
 		if err != nil {
 			return history, err
 		}
-		fullResponse := time.Since(startTime)
 		fmt.Println("fullResponse:", fullResponse)
-		// err = speak(response.Content, startTime)
-		// if err != nil {
-		// 	fmt.Println("Err:", err)
-		// }
-		// speechStart := time.Since(startTime)
-		// fmt.Println("speechStart:", speechStart)
 		return history, nil
 	} else {
 		return []Message{}, errors.New("Coudn't read user prompt")
@@ -141,7 +150,7 @@ func parse(reader *bufio.Reader, ch chan string) (Message, error) {
 		}
 		fmt.Print(sentence)
 		if out.Done {
-			if sentenceBuffer != "" {
+			if strings.TrimSpace(sentenceBuffer) != "" {
 				ch <- sentenceBuffer
 			}
 			fmt.Print(sentenceBuffer)
