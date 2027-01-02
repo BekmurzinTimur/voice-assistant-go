@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -34,6 +35,8 @@ func turn(history []Message, scanner *bufio.Scanner) ([]Message, error) {
 		startTime := time.Now()
 		fmt.Println("StartTime:", startTime)
 		text := scanner.Text()
+		var wg sync.WaitGroup
+		wg.Add(1)
 
 		var message = Message{
 			Role:    "user",
@@ -55,7 +58,30 @@ func turn(history []Message, scanner *bufio.Scanner) ([]Message, error) {
 		firstResponse := time.Since(startTime)
 		fmt.Println("firstResponse:", firstResponse)
 		reader := bufio.NewReader(resp.Body)
-		response, err := parse(reader)
+		chText := make(chan string, 10)
+		chAudio := make(chan []byte, 10)
+		go func() {
+			defer close(chAudio)
+			for sentence := range chText {
+				wav, err := synthesize(sentence)
+				if err != nil {
+					fmt.Println(err)
+				} else {
+					chAudio <- wav
+				}
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			for audio := range chAudio {
+				err := play(audio, startTime)
+				if err != nil {
+					fmt.Println(err)
+				}
+			}
+		}()
+		response, err := parse(reader, chText)
+		wg.Wait()
 		history = append(history, response)
 		if err != nil {
 			return history, err
@@ -88,7 +114,8 @@ func handleStatuses(resp *http.Response) error {
 	return errors.New(out.Error)
 }
 
-func parse(reader *bufio.Reader) (Message, error) {
+func parse(reader *bufio.Reader, ch chan string) (Message, error) {
+	defer close(ch)
 	var out LineResponse
 	var fullText string = ""
 	var sentenceBuffer string = ""
@@ -110,9 +137,13 @@ func parse(reader *bufio.Reader) (Message, error) {
 		if endSymbolIndex > -1 {
 			sentence = sentenceBuffer[:endSymbolIndex]
 			sentenceBuffer = sentenceBuffer[endSymbolIndex:]
+			ch <- sentence
 		}
 		fmt.Print(sentence)
 		if out.Done {
+			if sentenceBuffer != "" {
+				ch <- sentenceBuffer
+			}
 			fmt.Print(sentenceBuffer)
 			fmt.Print("\n")
 			var message Message = Message{
